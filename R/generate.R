@@ -17,7 +17,7 @@ generate_distribution <- function(label, mean = NULL, std = NULL, n = 1000, seed
   if (!is.null(a) && !is.null(b) && a >= b) stop("최소값 a는 최대값 b보다 작아야 합니다.")
   if (!is.null(seed)) set.seed(seed)
   r <- .build_dist(label, mean, std, extra)
-  full <- r$dist$q(.safe_u(n))
+  full <- r$dist$q(pmin(pmax(runif(n), 1e-12), 1 - 1e-12))
   keep <- rep(TRUE, n)
   if (!is.null(a)) keep <- keep & full >= a
   if (!is.null(b)) keep <- keep & full <= b

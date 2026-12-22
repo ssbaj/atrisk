@@ -48,13 +48,11 @@ truncated_ppf_from_u <- function(dist, U, a = NULL, b = NULL) {
   dist$q(lh[1] + U * (lh[2] - lh[1]))
 }
 
-# 0/1 경계에서 +-Inf가 나오지 않도록 U를 안쪽으로 당긴다.
-.safe_u <- function(n) pmin(pmax(runif(n), 1e-12), 1 - 1e-12)
 
 #' a~b 절단분포에서 정확히 n개의 난수를 추출 (단순 클리핑이 아님)
 #' @inheritParams truncated_ppf_from_u
 #' @param n 개수
 #' @export
 truncated_rvs <- function(dist, n, a = NULL, b = NULL) {
-  truncated_ppf_from_u(dist, .safe_u(n), a, b)
+  truncated_ppf_from_u(dist, pmin(pmax(runif(n), 1e-12), 1 - 1e-12), a, b)
 }
