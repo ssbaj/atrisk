@@ -1,0 +1,16 @@
+Package: atrisk
+Type: Package
+Title: Risk Simulation Toolkit
+Version: 0.0.1
+Authors@R: person("Sangseok", "Bae", role = c("aut", "cre"))
+Description: Generates random samples from distributions specified by mean and
+    standard deviation (with optional truncation), generates correlated
+    multivariate samples (NORTA / Gaussian copula), and fits candidate
+    distributions to data. Includes a Shiny app. R port of the Python
+    package 'pyrisk'.
+Encoding: UTF-8
+Depends: R (>= 4.0)
+Imports: shiny, readxl, writexl
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+RoxygenNote: 7.3.2
