@@ -2,7 +2,8 @@ Package: atrisk
 Type: Package
 Title: Risk Simulation Toolkit
 Version: 0.0.1
-Authors@R: person("Sangseok", "Bae", role = c("aut", "cre"))
+Authors@R: person("SS", "Bae", email = "hong@example.com", role = c("aut", "cre"))
+
 Description: Generates random samples from distributions specified by mean and
     standard deviation (with optional truncation), generates correlated
     multivariate samples (NORTA / Gaussian copula), and fits candidate
