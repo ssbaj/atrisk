@@ -46,10 +46,10 @@ test_that("nearest_psd_corr returns a valid correlation matrix", {
 test_that("every distribution has a working example", {
   expect_setequal(names(DIST_EXAMPLES), names(DIST_CONFIG))
   grDevices::pdf(NULL); on.exit(grDevices::dev.off())
-  for (lb in names(DIST_EXAMPLES)) expect_no_error(plot_example(lb))
-  expect_true(all(vapply(DIST_EXAMPLES, function(e) length(e$cases) >= 3, TRUE)))
+  for (lb in names(DIST_EXAMPLES)) for (i in 1:4) expect_no_error(plot_example(lb, i))
+  expect_true(all(vapply(DIST_EXAMPLES, function(e) length(e$cases) == 4, TRUE)))
   u <- "이산균등분포 (Discrete Uniform)"
   got <- vapply(DIST_EXAMPLES[[u]]$cases, function(e)
     unlist(.build_dist(u, e$mean, e$std)$params), c(low = 0, high = 0))
-  expect_equal(unname(got), matrix(c(1, 7, 10, 21, 0, 37), 2))
+  expect_equal(unname(got), matrix(c(1, 7, 1, 46, 0, 37, 10, 21), 2))
 })

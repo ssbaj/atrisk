@@ -72,8 +72,16 @@ run_atrisk <- function(...) {
     "Risk Simulation Toolkit",
     shiny::tabPanel("① 분포 생성기",
       shiny::wellPanel(
-        shiny::uiOutput("g_example"),
-        shiny::plotOutput("g_example_plot", height = "240px")),
+        # Bootstrap collapse: 다시 펼칠 때 Shiny가 그래프를 새로 그린다.
+        shiny::tags$button("예시 박스 접기/펼치기", type = "button", class = "btn btn-default",
+                           `data-toggle` = "collapse", `data-target` = "#g_box", `aria-expanded` = "true"),
+        shiny::div(id = "g_box", class = "collapse in",
+          shiny::uiOutput("g_example"),
+          # 예 1·2는 윗줄, 예 3·4는 아랫줄
+          lapply(list(1:2, 3:4), function(row) shiny::fluidRow(lapply(row, function(i)
+            shiny::column(6, shiny::uiOutput(paste0("g_case", i)),
+                          shiny::plotOutput(paste0("g_case_plot", i), height = "200px"))))),
+          shiny::helpText("공통: a~b 지정 시 범위 밖 값이 제거되어 자료수가 줄고 평균/표준편차도 달라짐. 예시 순서와 수치는 설명용 가정임."))),
       shiny::sidebarLayout(
         shiny::sidebarPanel(
           shiny::selectInput("g_dist", "분포 선택", dist_names),
@@ -115,13 +123,18 @@ run_atrisk <- function(...) {
     output$g_example <- shiny::renderUI({
       e <- DIST_EXAMPLES[[input$g_dist]]
       shiny::tagList(
-        shiny::h4(paste("전형적인 예:", input$g_dist)),
-        shiny::tags$ol(lapply(e$cases, function(x)
-          shiny::tags$li(shiny::strong(x$example), paste0(" — ", .example_inputs(x))))),
-        shiny::p(shiny::strong("주의: "), e$note),
-        shiny::helpText("공통: a~b 지정 시 범위 밖 값이 제거되어 자료수가 줄고 평균/표준편차도 달라짐. 예시 수치는 설명용 가정임."))
+        shiny::h4(input$g_dist),
+        shiny::p(shiny::strong("특징: "), e$feature),
+        shiny::p(shiny::strong("사용: "), e$use),
+        shiny::p(shiny::strong("주의: "), e$note))
     })
-    output$g_example_plot <- shiny::renderPlot(plot_example(input$g_dist))
+    lapply(1:4, function(i) {
+      output[[paste0("g_case", i)]] <- shiny::renderUI({
+        x <- DIST_EXAMPLES[[input$g_dist]]$cases[[i]]
+        shiny::p(shiny::strong(paste0("예 ", i, ". ", x$example)), shiny::br(), .example_inputs(x))
+      })
+      output[[paste0("g_case_plot", i)]] <- shiny::renderPlot(plot_example(input$g_dist, i))
+    })
     gen <- shiny::eventReactive(input$g_go, {
       cfg <- DIST_CONFIG[[input$g_dist]]
       extra <- lapply(setNames(cfg$extra, cfg$extra), function(e) input[[paste0("g_x_", e)]])
