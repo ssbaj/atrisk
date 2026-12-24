@@ -47,7 +47,9 @@ test_that("every distribution has a working example", {
   expect_setequal(names(DIST_EXAMPLES), names(DIST_CONFIG))
   grDevices::pdf(NULL); on.exit(grDevices::dev.off())
   for (lb in names(DIST_EXAMPLES)) expect_no_error(plot_example(lb))
-  d <- DIST_EXAMPLES[["이산균등분포 (Discrete Uniform)"]]
-  p <- .build_dist("이산균등분포 (Discrete Uniform)", d$mean, d$std)$params
-  expect_equal(c(p$low, p$high), c(10, 21))
+  expect_true(all(vapply(DIST_EXAMPLES, function(e) length(e$cases) >= 3, TRUE)))
+  u <- "이산균등분포 (Discrete Uniform)"
+  got <- vapply(DIST_EXAMPLES[[u]]$cases, function(e)
+    unlist(.build_dist(u, e$mean, e$std)$params), c(low = 0, high = 0))
+  expect_equal(unname(got), matrix(c(1, 7, 10, 21, 0, 37), 2))
 })

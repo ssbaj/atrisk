@@ -71,9 +71,9 @@ run_atrisk <- function(...) {
   ui <- shiny::navbarPage(
     "Risk Simulation Toolkit",
     shiny::tabPanel("① 분포 생성기",
-      shiny::wellPanel(shiny::fluidRow(
-        shiny::column(6, shiny::uiOutput("g_example")),
-        shiny::column(6, shiny::plotOutput("g_example_plot", height = "220px")))),
+      shiny::wellPanel(
+        shiny::uiOutput("g_example"),
+        shiny::plotOutput("g_example_plot", height = "240px")),
       shiny::sidebarLayout(
         shiny::sidebarPanel(
           shiny::selectInput("g_dist", "분포 선택", dist_names),
@@ -116,10 +116,10 @@ run_atrisk <- function(...) {
       e <- DIST_EXAMPLES[[input$g_dist]]
       shiny::tagList(
         shiny::h4(paste("전형적인 예:", input$g_dist)),
-        shiny::p(shiny::strong(e$example)),
-        shiny::p(paste("입력값:", .example_inputs(e))),
+        shiny::tags$ol(lapply(e$cases, function(x)
+          shiny::tags$li(shiny::strong(x$example), paste0(" — ", .example_inputs(x))))),
         shiny::p(shiny::strong("주의: "), e$note),
-        shiny::helpText("공통: a~b를 지정하면 범위 밖 값이 제거되어 자료수가 줄고 평균/표준편차도 달라집니다. 예시 수치는 설명용 가정입니다."))
+        shiny::helpText("공통: a~b 지정 시 범위 밖 값이 제거되어 자료수가 줄고 평균/표준편차도 달라짐. 예시 수치는 설명용 가정임."))
     })
     output$g_example_plot <- shiny::renderPlot(plot_example(input$g_dist))
     gen <- shiny::eventReactive(input$g_go, {
