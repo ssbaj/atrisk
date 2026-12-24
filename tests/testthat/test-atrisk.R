@@ -42,3 +42,12 @@ test_that("nearest_psd_corr returns a valid correlation matrix", {
   P <- nearest_psd_corr(M)
   expect_true(all(eigen(P)$values > 0)); expect_equal(diag(P), c(1, 1, 1))
 })
+
+test_that("every distribution has a working example", {
+  expect_setequal(names(DIST_EXAMPLES), names(DIST_CONFIG))
+  grDevices::pdf(NULL); on.exit(grDevices::dev.off())
+  for (lb in names(DIST_EXAMPLES)) expect_no_error(plot_example(lb))
+  d <- DIST_EXAMPLES[["이산균등분포 (Discrete Uniform)"]]
+  p <- .build_dist("이산균등분포 (Discrete Uniform)", d$mean, d$std)$params
+  expect_equal(c(p$low, p$high), c(10, 21))
+})
