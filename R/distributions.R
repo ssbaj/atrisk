@@ -139,6 +139,23 @@ EULER_GAMMA <- 0.5772156649015329
        df = mean, loc = 0, scale = 1)
 }
 
+# 이항분포는 시행 횟수 n, 성공확률 p를 직접 입력 (평균/표준편차 미사용)
+.binom_params <- function(mean = NULL, std = NULL, n = NULL, p = NULL, ...) {
+  if (!isTRUE(n >= 1 && n == round(n) && p >= 0 && p <= 1)) {
+    stop("이항분포는 추가 파라미터 n(1 이상의 정수)과 p(0~1)가 필요합니다.")
+  }
+  .res(.mk(function(x) dbinom(x, n, p), function(x) pbinom(x, n, p), function(u) qbinom(u, n, p),
+           discrete = TRUE),
+       n = n, p = p)
+}
+
+# F분포는 분자/분모 자유도를 직접 입력 (평균/표준편차 미사용)
+.f_params <- function(mean = NULL, std = NULL, df1 = NULL, df2 = NULL, ...) {
+  if (!isTRUE(df1 > 0 && df2 > 0)) stop("F분포는 추가 파라미터 df1(분자 자유도), df2(분모 자유도)가 0보다 커야 합니다.")
+  .res(.mk(function(x) df(x, df1, df2), function(x) pf(x, df1, df2), function(u) qf(u, df1, df2)),
+       df1 = df1, df2 = df2)
+}
+
 # 코시분포는 평균/표준편차가 정의되지 않음: 입력값을 각각 위치(중앙값)/척도로 사용
 .cauchy_params <- function(mean, std, ...) {
   .res(.mk(dcauchy, pcauchy, qcauchy, mean, std), loc = mean, scale = std)
@@ -203,25 +220,27 @@ ms <- c("mean", "std")
 #' @export
 DIST_CONFIG <- list(
   "정규분포 (Normal)"         = .cfg("norm",    ms,        character(), .norm_params),
-  "로그정규분포 (Lognormal)"  = .cfg("lnorm",   ms,        character(), .lognorm_params),
-  "지수분포 (Exponential)"    = .cfg("exp",     "mean",    character(), .expon_params),
-  "균등분포 (Uniform)"        = .cfg("unif",    ms,        character(), .uniform_params),
-  "삼각분포 (Triangular)"     = .cfg("triang",  ms,        character(), .triang_params),
-  "감마분포 (Gamma)"          = .cfg("gamma",   ms,        character(), .gamma_params),
-  "베타분포 (Beta)"           = .cfg("beta",    ms,        c("low", "high"), .beta_params),
-  "와이블분포 (Weibull)"      = .cfg("weibull", ms,        character(), .weibull_params),
-  "로지스틱분포 (Logistic)"   = .cfg("logis",   ms,        character(), .logistic_params),
-  "라플라스분포 (Laplace)"    = .cfg("laplace", ms,        character(), .laplace_params),
-  "검벨분포 (Gumbel)"         = .cfg("gumbel",  ms,        character(), .gumbel_params),
-  "레일리분포 (Rayleigh)"     = .cfg("rayleigh", ms,       character(), .rayleigh_params),
-  "파레토분포 (Pareto)"       = .cfg("pareto",  ms,        character(), .pareto_params),
   "t분포 (Student t)"         = .cfg("t",       ms,        "df", .t_params),
   "카이제곱분포 (Chi-square)" = .cfg("chisq",   "mean",    character(), .chi2_params),
-  "코시분포 (Cauchy)"         = .cfg("cauchy",  ms,        character(), .cauchy_params),
-  "기하분포 (Geometric)"       = .cfg("geom",    "mean",    character(), .geom_params, TRUE),
-  "음이항분포 (Negative Binomial)" = .cfg("nbinom", ms,    character(), .nbinom_params, TRUE),
+  "F분포 (F)"                 = .cfg("f",       character(), c("df1", "df2"), .f_params),
+  "이항분포 (Binomial)"       = .cfg("binom",   character(), c("n", "p"), .binom_params, TRUE),
   "이산균등분포 (Discrete Uniform)" = .cfg("randint", ms,  character(), .randint_params, TRUE),
-  "초기하분포 (Hypergeometric)" = .cfg("hypergeom", character(), c("M", "K", "N"), .hypergeom_params, TRUE)
+  "균등분포 (Uniform)"        = .cfg("unif",    ms,        character(), .uniform_params),
+  "기하분포 (Geometric)"       = .cfg("geom",    "mean",    character(), .geom_params, TRUE),
+  "초기하분포 (Hypergeometric)" = .cfg("hypergeom", character(), c("M", "K", "N"), .hypergeom_params, TRUE),
+  "지수분포 (Exponential)"    = .cfg("exp",     "mean",    character(), .expon_params),
+  "로그정규분포 (Lognormal)"  = .cfg("lnorm",   ms,        character(), .lognorm_params),
+  "삼각분포 (Triangular)"     = .cfg("triang",  ms,        character(), .triang_params),
+  "베타분포 (Beta)"           = .cfg("beta",    ms,        c("low", "high"), .beta_params),
+  "감마분포 (Gamma)"          = .cfg("gamma",   ms,        character(), .gamma_params),
+  "와이블분포 (Weibull)"      = .cfg("weibull", ms,        character(), .weibull_params),
+  "음이항분포 (Negative Binomial)" = .cfg("nbinom", ms,    character(), .nbinom_params, TRUE),
+  "로지스틱분포 (Logistic)"   = .cfg("logis",   ms,        character(), .logistic_params),
+  "파레토분포 (Pareto)"       = .cfg("pareto",  ms,        character(), .pareto_params),
+  "검벨분포 (Gumbel)"         = .cfg("gumbel",  ms,        character(), .gumbel_params),
+  "라플라스분포 (Laplace)"    = .cfg("laplace", ms,        character(), .laplace_params),
+  "레일리분포 (Rayleigh)"     = .cfg("rayleigh", ms,       character(), .rayleigh_params),
+  "코시분포 (Cauchy)"         = .cfg("cauchy",  ms,        character(), .cauchy_params)
 )
 
 #' 정수형 데이터일 때 함께 비교할 이산분포 후보 (초기하분포는 M을 추정할 수 없어 제외)

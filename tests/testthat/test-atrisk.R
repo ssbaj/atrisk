@@ -53,3 +53,13 @@ test_that("every distribution has a working example", {
     unlist(.build_dist(u, e$mean, e$std)$params), c(low = 0, high = 0))
   expect_equal(unname(got), matrix(c(1, 7, 1, 46, 0, 37, 10, 21), 2))
 })
+
+test_that("F distribution and list order", {
+  expect_equal(unname(vapply(DIST_CONFIG[1:5], `[[`, "", "r_name")), c("norm", "t", "chisq", "f", "binom"))
+  g <- generate_distribution("F분포 (F)", n = 20000, seed = 1, extra = list(df1 = 5, df2 = 20))
+  expect_equal(g$summary$mean, 20 / 18, tolerance = 0.03)
+  expect_error(generate_distribution("F분포 (F)", n = 10), "df1")
+  b <- generate_distribution("이항분포 (Binomial)", n = 20000, seed = 1, extra = list(n = 10, p = 0.3))
+  expect_equal(b$summary$mean, 3, tolerance = 0.03)
+  expect_error(generate_distribution("이항분포 (Binomial)", n = 10, extra = list(n = 2.5, p = 0.3)))
+})

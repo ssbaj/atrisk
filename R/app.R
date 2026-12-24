@@ -66,7 +66,7 @@ run_atrisk <- function(...) {
 
 .atrisk_app <- function() {
   dist_names <- names(DIST_CONFIG)
-  default_extra <- function(nm) switch(nm, df = 5, low = 0, high = 1, 0)
+  default_extra <- function(nm) switch(nm, df = 5, df1 = 5, df2 = 10, n = 10, p = 0.5, low = 0, high = 1, 0)
 
   ui <- shiny::navbarPage(
     "Risk Simulation Toolkit",
