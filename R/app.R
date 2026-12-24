@@ -9,15 +9,6 @@
 
 .params_str <- function(p) paste(names(p), signif(unlist(p), 4), sep = "=", collapse = ", ")
 
-# 'df=5' 또는 'low=0,high=1' 형태의 문자열 -> list
-.parse_extra <- function(text) {
-  parts <- strsplit(trimws(text), ",")[[1]]
-  kv <- strsplit(parts[grepl("=", parts)], "=")
-  out <- lapply(kv, function(p) as.numeric(trimws(p[2])))
-  names(out) <- vapply(kv, function(p) trimws(p[1]), "")
-  out[!is.na(out) & nzchar(names(out))]
-}
-
 .num_or_null <- function(x) if (is.null(x) || is.na(x)) NULL else x
 
 plot_generated <- function(g) {
@@ -168,22 +159,37 @@ run_atrisk <- function(...) {
     output$c_tables <- shiny::renderUI({
       k <- input$c_k; shiny::req(k >= 2, k <= 10)
       rows <- lapply(seq_len(k), function(i) shiny::fluidRow(
-        shiny::column(2, shiny::textInput(paste0("c_name", i), NULL, paste0("Var", i))),
-        shiny::column(3, shiny::selectInput(paste0("c_dist", i), NULL, dist_names)),
-        shiny::column(2, shiny::numericInput(paste0("c_mean", i), NULL, 0)),
-        shiny::column(2, shiny::numericInput(paste0("c_std", i), NULL, 1)),
-        shiny::column(3, shiny::textInput(paste0("c_extra", i), NULL, "", placeholder = "df=5 또는 low=0,high=1"))))
-      cors <- lapply(seq_len(k - 1), function(i) shiny::fluidRow(lapply(seq(i + 1, k), function(j)
-        shiny::column(2, shiny::numericInput(paste0("c_r", i, "_", j), sprintf("V%d-V%d", i, j), 0, -1, 1, 0.1)))))
-      shiny::tagList(shiny::h5("변수 설정 (이름 / 분포 / 평균 / 표준편차 / 추가 파라미터)"), rows,
-                     shiny::h5("변수간 상관계수 (위쪽 삼각형, 범위 -1~1)"), cors)
+        shiny::column(2, shiny::textInput(paste0("c_name", i), "이름", paste0("Var", i))),
+        shiny::column(3, shiny::selectInput(paste0("c_dist", i), "분포", dist_names)),
+        shiny::column(7, shiny::uiOutput(paste0("c_params", i)))))
+      # 아래쪽 삼각형: j번째 변수의 줄에 V1 ~ V(j-1)과의 상관계수를 놓는다. 좁은 화면에서는 가로 스크롤.
+      cors <- lapply(seq(2, k), function(j) shiny::div(style = "display: flex; gap: 12px;",
+        lapply(seq_len(j - 1), function(i) shiny::div(style = "flex: none; width: 110px;",
+          shiny::numericInput(paste0("c_r", i, "_", j), sprintf("V%d-V%d", i, j), 0, -1, 1, 0.1)))))
+      shiny::tagList(shiny::h5("변수 설정 (이름 / 분포 / 분포별 입력값)"), rows,
+                     shiny::h5("변수간 상관계수 (아래쪽 삼각형, 범위 -1~1)"),
+                     shiny::div(style = "overflow-x: auto;", cors))
     })
+    # 분포별 입력란은 ① 분포 생성기와 같은 구성(DIST_CONFIG의 needs/extra)
+    lapply(1:10, function(i) output[[paste0("c_params", i)]] <- shiny::renderUI({
+      shiny::req(input[[paste0("c_dist", i)]])
+      cfg <- DIST_CONFIG[[input[[paste0("c_dist", i)]]]]
+      field <- function(id, label, value) shiny::div(style = "flex: 1; max-width: 140px;",
+        shiny::numericInput(id, label, value))
+      shiny::div(style = "display: flex; gap: 12px;",
+        if ("mean" %in% cfg$needs) field(paste0("c_mean", i), "평균", 0),
+        if ("std" %in% cfg$needs) field(paste0("c_std", i), "표준편차", 1),
+        lapply(cfg$extra, function(e) field(paste0("c_x", i, "_", e), e, default_extra(e))))
+    }))
     cres <- shiny::eventReactive(input$c_go, {
       k <- input$c_k
-      vars <- lapply(seq_len(k), function(i) list(
-        name = input[[paste0("c_name", i)]], dist = input[[paste0("c_dist", i)]],
-        mean = input[[paste0("c_mean", i)]], std = input[[paste0("c_std", i)]],
-        extra = .parse_extra(input[[paste0("c_extra", i)]])))
+      vars <- lapply(seq_len(k), function(i) {
+        dist <- input[[paste0("c_dist", i)]]
+        extra <- DIST_CONFIG[[dist]]$extra
+        list(name = input[[paste0("c_name", i)]], dist = dist,
+             mean = input[[paste0("c_mean", i)]], std = input[[paste0("c_std", i)]],
+             extra = lapply(setNames(extra, extra), function(e) input[[paste0("c_x", i, "_", e)]]))
+      })
       M <- diag(k)
       for (i in seq_len(k - 1)) for (j in seq(i + 1, k)) M[i, j] <- M[j, i] <- input[[paste0("c_r", i, "_", j)]]
       tryCatch(generate_correlated(vars, M, input$c_n, .num_or_null(input$c_seed)),
