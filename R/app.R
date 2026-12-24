@@ -75,6 +75,8 @@ run_atrisk <- function(...) {
         # Bootstrap collapse: 다시 펼칠 때 Shiny가 그래프를 새로 그린다.
         shiny::tags$button("예시 박스 접기/펼치기", type = "button", class = "btn btn-default",
                            `data-toggle` = "collapse", `data-target` = "#g_box", `aria-expanded` = "true"),
+        shiny::actionButton("g_prev", "Previous Dist"),
+        shiny::actionButton("g_next", "Next Dist"),
         shiny::div(id = "g_box", class = "collapse in",
           shiny::uiOutput("g_example"),
           # 예 1·2는 윗줄, 예 3·4는 아랫줄
@@ -120,20 +122,25 @@ run_atrisk <- function(...) {
         if ("std" %in% cfg$needs) shiny::numericInput("g_std", "표준편차", 1),
         lapply(cfg$extra, function(e) shiny::numericInput(paste0("g_x_", e), e, default_extra(e))))
     })
+    # 예시 박스는 아래 "분포 선택"과 연동하지 않고 Previous/Next Dist로만 넘긴다.
+    ex_i <- shiny::reactiveVal(1)
+    shiny::observeEvent(input$g_next, ex_i(ex_i() %% length(dist_names) + 1))
+    shiny::observeEvent(input$g_prev, ex_i((ex_i() - 2) %% length(dist_names) + 1))
+    ex_dist <- shiny::reactive(dist_names[ex_i()])
     output$g_example <- shiny::renderUI({
-      e <- DIST_EXAMPLES[[input$g_dist]]
+      e <- DIST_EXAMPLES[[ex_dist()]]
       shiny::tagList(
-        shiny::h4(input$g_dist),
+        shiny::h4(sprintf("%s (%d/%d)", ex_dist(), ex_i(), length(dist_names))),
         shiny::p(shiny::strong("특징: "), e$feature),
         shiny::p(shiny::strong("사용: "), e$use),
         shiny::p(shiny::strong("주의: "), e$note))
     })
     lapply(1:4, function(i) {
       output[[paste0("g_case", i)]] <- shiny::renderUI({
-        x <- DIST_EXAMPLES[[input$g_dist]]$cases[[i]]
+        x <- DIST_EXAMPLES[[ex_dist()]]$cases[[i]]
         shiny::p(shiny::strong(paste0("예 ", i, ". ", x$example)), shiny::br(), .example_inputs(x))
       })
-      output[[paste0("g_case_plot", i)]] <- shiny::renderPlot(plot_example(input$g_dist, i))
+      output[[paste0("g_case_plot", i)]] <- shiny::renderPlot(plot_example(ex_dist(), i))
     })
     gen <- shiny::eventReactive(input$g_go, {
       cfg <- DIST_CONFIG[[input$g_dist]]
