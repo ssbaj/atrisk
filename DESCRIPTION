@@ -10,7 +10,7 @@ Description: Generates random samples from distributions specified by mean and
     package 'pyrisk'.
 Encoding: UTF-8
 Depends: R (>= 4.0)
-Imports: shiny, readxl, writexl
-Suggests: testthat (>= 3.0.0)
+Imports: shiny (>= 1.14.0), readxl, writexl
+Suggests: rstudioapi, testthat (>= 3.0.0)
 Config/testthat/edition: 3
 RoxygenNote: 7.3.2

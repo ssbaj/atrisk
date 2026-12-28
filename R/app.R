@@ -70,10 +70,16 @@ plot_fit <- function(x, fit) {
 }
 
 #' Risk Simulation Toolkit Shiny 앱 실행
-#' @param ... [shiny::runApp()]에 전달할 인자
+#' 대화형 세션에서는 콘솔을 막지 않고 실행되므로, 저장한 객체를 앱을 켠 채로 쓸 수 있다.
+#' 종료하려면 반환값의 `$stop()`을 호출한다.
+#' @param ... [shiny::startApp()] / [shiny::runApp()]에 전달할 인자
 #' @export
 run_atrisk <- function(...) {
-  shiny::runApp(.atrisk_app(), ...)
+  # Rscript는 바로 끝나 버리므로 대화형이 아니면 기존처럼 막고 실행한다.
+  if (!interactive()) return(shiny::runApp(.atrisk_app(), ...))
+  app <- shiny::startApp(.atrisk_app(), ...)
+  message("앱 종료: app <- run_atrisk() 로 받은 뒤 app$stop()")
+  invisible(app)
 }
 
 .atrisk_app <- function() {
@@ -138,6 +144,9 @@ run_atrisk <- function(...) {
     save_as <- function(name, value) tryCatch({
       made <<- .save_object(name, value, made)
       shiny::removeModal()
+      # 콘솔 명령 없이 생긴 객체라 RStudio Environment 창은 직접 새로 고쳐야 한다.
+      if (requireNamespace("rstudioapi", quietly = TRUE) && rstudioapi::isAvailable())
+        rstudioapi::executeCommand("refreshEnvironment", quiet = TRUE)
       shiny::showNotification(paste("R 전역환경에 저장했습니다:", trimws(name)), type = "message")
     }, error = function(e) shiny::showNotification(conditionMessage(e), type = "error"))
 

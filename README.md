@@ -17,7 +17,7 @@ remotes::install_github("ssbaj/atrisk")
 
 ```r
 library(atrisk)
-run_atrisk()   # Shiny 앱 (tkinter GUI 대체)
+app <- run_atrisk()   # Shiny 앱 (콘솔은 계속 사용 가능, 종료: app$stop())
 
 # 함수로 직접 사용
 g <- generate_distribution("로그정규분포 (Lognormal)", mean = 10, std = 3, n = 1000, seed = 1)
