@@ -48,6 +48,27 @@ plot_fit <- function(x, fit) {
   paste(capture.output(print(round(M, 3))), collapse = "\n")
 }
 
+# 결과를 R 전역환경에 저장. `made`(앱이 만든 이름)에 없는 기존 객체는 덮어쓰지 않는다.
+.save_object <- function(name, value, made, envir = globalenv()) {
+  name <- trimws(name)
+  if (make.names(name) != name) stop("R 변수명으로 쓸 수 없는 이름입니다: ", name)
+  if (exists(name, envir = envir, inherits = FALSE) && !name %in% made)
+    stop("이미 있는 객체입니다. 다른 이름을 입력하세요: ", name)
+  assign(name, value, envir = envir)
+  union(made, name)
+}
+
+# "v" 또는 "df$v"를 찾아 한 컬럼 data.frame으로 돌려준다. 입력문을 eval하지 않는다.
+.load_vector <- function(text, envir = globalenv()) {
+  text <- trimws(text)
+  p <- gsub("`", "", trimws(strsplit(text, "$", fixed = TRUE)[[1]]))
+  if (!length(p) %in% 1:2 || !all(nzchar(p))) stop("Vector 이름 또는 df$변수 형태로 입력하세요.")
+  x <- get0(p[1], envir = envir)
+  if (length(p) == 2) x <- if (is.data.frame(x) && p[2] %in% names(x)) x[[p[2]]]
+  if (!is.numeric(x) || !is.null(dim(x))) stop("숫자형 Vector를 찾을 수 없습니다: ", text)
+  setNames(data.frame(as.numeric(x)), text)
+}
+
 #' Risk Simulation Toolkit Shiny 앱 실행
 #' @param ... [shiny::runApp()]에 전달할 인자
 #' @export
@@ -83,6 +104,8 @@ run_atrisk <- function(...) {
           shiny::numericInput("g_seed", "랜덤시드(선택)", NA),
           shiny::numericInput("g_a", "최소값 a(선택)", NA),
           shiny::numericInput("g_b", "최대값 b(선택)", NA),
+          shiny::textInput("g_vname", "Vector 이름"),
+          shiny::actionButton("g_vec", "Vector 생성"), shiny::hr(),
           shiny::actionButton("g_go", "생성"),
           shiny::downloadButton("g_dl", "엑셀로 저장")),
         shiny::mainPanel(shiny::verbatimTextOutput("g_text"), shiny::plotOutput("g_plot")))),
@@ -92,19 +115,29 @@ run_atrisk <- function(...) {
           shiny::column(2, shiny::numericInput("c_k", "변수 개수(2~10)", 3, 2, 10)),
           shiny::column(2, shiny::numericInput("c_n", "자료수(n)", 1000, 10)),
           shiny::column(2, shiny::numericInput("c_seed", "랜덤시드(선택)", NA)),
-          shiny::column(4, shiny::br(), shiny::actionButton("c_go", "생성"),
+          shiny::column(2, shiny::textInput("c_dfname", "data.frame 이름")),
+          shiny::column(4, shiny::br(), shiny::actionButton("c_df", "data.frame 생성"),
+                        shiny::actionButton("c_go", "생성"),
                         shiny::downloadButton("c_dl", "엑셀로 저장"))),
         shiny::uiOutput("c_tables"),
         shiny::verbatimTextOutput("c_text"), shiny::plotOutput("c_plot"))),
     shiny::tabPanel("③ 데이터 분포 적합",
       shiny::sidebarLayout(
         shiny::sidebarPanel(
+          shiny::textInput("f_vname", "Vector 이름 (또는 df$변수)"),
+          shiny::actionButton("f_vec", "Vector 불러오기"), shiny::hr(),
           shiny::fileInput("f_file", "엑셀 파일 불러오기", accept = c(".xlsx", ".xls")),
           shiny::selectInput("f_col", "변수 선택 (숫자형 컬럼)", character()),
           shiny::actionButton("f_go", "분포 적합 실행")),
         shiny::mainPanel(shiny::verbatimTextOutput("f_text"), shiny::plotOutput("f_plot")))))
 
   server <- function(input, output, session) {
+    made <- character()
+    save_as <- function(name, value) tryCatch({
+      made <<- .save_object(name, value, made)
+      shiny::showNotification(paste("R 전역환경에 저장했습니다:", trimws(name)), type = "message")
+    }, error = function(e) shiny::showNotification(conditionMessage(e), type = "error"))
+
     # ---- ① 분포 생성 ----
     output$g_params <- shiny::renderUI({
       cfg <- DIST_CONFIG[[input$g_dist]]
@@ -140,6 +173,11 @@ run_atrisk <- function(...) {
                                      .num_or_null(input$g_seed), .num_or_null(input$g_a),
                                      .num_or_null(input$g_b), extra),
                error = function(e) { shiny::showNotification(conditionMessage(e), type = "error"); NULL })
+    })
+    shiny::observeEvent(input$g_vec, {
+      if (!input$g_go) return(shiny::showNotification("먼저 '생성'을 실행하세요.", type = "warning"))
+      g <- gen(); shiny::req(g)
+      save_as(input$g_vname, g$data)
     })
     output$g_text <- shiny::renderText({
       g <- gen(); shiny::req(g)
@@ -195,6 +233,11 @@ run_atrisk <- function(...) {
       tryCatch(generate_correlated(vars, M, input$c_n, .num_or_null(input$c_seed)),
                error = function(e) { shiny::showNotification(conditionMessage(e), type = "error"); NULL })
     })
+    shiny::observeEvent(input$c_df, {
+      if (!input$c_go) return(shiny::showNotification("먼저 '생성'을 실행하세요.", type = "warning"))
+      r <- cres(); shiny::req(r)
+      save_as(input$c_dfname, r$data)
+    })
     output$c_text <- shiny::renderText({
       r <- cres(); shiny::req(r); nm <- colnames(r$data)
       lines <- c("[변수별 요약 통계]", unlist(lapply(seq_along(nm), function(i) { s <- r$summary[[i]]
@@ -216,10 +259,15 @@ run_atrisk <- function(...) {
     })
 
     # ---- ③ 분포 적합 ----
-    fdata <- shiny::reactive({
-      shiny::req(input$f_file)
-      tryCatch(readxl::read_excel(input$f_file$datapath), error = function(e) {
-        shiny::showNotification(paste("엑셀 파일을 읽을 수 없습니다:", conditionMessage(e)), type = "error"); NULL })
+    # 엑셀 파일과 Vector 중 마지막에 불러온 것이 적합 대상
+    fdata <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$f_file, {
+      fdata(tryCatch(readxl::read_excel(input$f_file$datapath), error = function(e) {
+        shiny::showNotification(paste("엑셀 파일을 읽을 수 없습니다:", conditionMessage(e)), type = "error"); NULL }))
+    })
+    shiny::observeEvent(input$f_vec, {
+      tryCatch(fdata(.load_vector(input$f_vname)),
+               error = function(e) shiny::showNotification(conditionMessage(e), type = "error"))
     })
     shiny::observeEvent(fdata(), {
       num <- names(Filter(is.numeric, fdata()))
