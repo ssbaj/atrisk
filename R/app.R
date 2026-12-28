@@ -104,10 +104,9 @@ run_atrisk <- function(...) {
           shiny::numericInput("g_seed", "랜덤시드(선택)", NA),
           shiny::numericInput("g_a", "최소값 a(선택)", NA),
           shiny::numericInput("g_b", "최대값 b(선택)", NA),
-          shiny::textInput("g_vname", "Vector 이름"),
-          shiny::actionButton("g_vec", "Vector 생성"), shiny::hr(),
-          shiny::actionButton("g_go", "생성"),
-          shiny::downloadButton("g_dl", "엑셀로 저장")),
+          shiny::actionButton("g_go", "생성"), shiny::br(), shiny::br(),
+          shiny::downloadButton("g_dl", "엑셀로 저장"),
+          shiny::actionButton("g_vec", "벡터로 저장")),
         shiny::mainPanel(shiny::verbatimTextOutput("g_text"), shiny::plotOutput("g_plot")))),
     shiny::tabPanel("② 다변수 상관관계 생성기",
       shiny::fluidPage(
@@ -115,23 +114,15 @@ run_atrisk <- function(...) {
           shiny::column(2, shiny::numericInput("c_k", "변수 개수(2~15)", 3, 2, 15)),
           shiny::column(2, shiny::numericInput("c_n", "자료수(n)", 1000, 10)),
           shiny::column(2, shiny::numericInput("c_seed", "랜덤시드(선택)", NA))),
-        shiny::div(style = "display: flex; flex-wrap: wrap; align-items: center; gap: 12px;",
-          shiny::strong("옵션1:"),
-          # 라벨 없는 입력란: placeholder와 aria-label로 용도를 알린다.
-          shiny::tags$input(id = "c_dfname", type = "text", class = "form-control", style = "width: 180px;",
-                            placeholder = "data.frame 이름", `aria-label` = "data.frame 이름"),
-          shiny::actionButton("c_df", "data.frame으로 저장"),
-          shiny::actionButton("c_go", "생성"),
-          shiny::strong("옵션2:", style = "margin-left: 40px;"),
-          shiny::downloadButton("c_dl", "엑셀로 저장"),
-          shiny::actionButton("c_go2", "생성")),
+        shiny::actionButton("c_go", "생성"),
+        shiny::downloadButton("c_dl", "엑셀로 저장"),
+        shiny::actionButton("c_df", "데이터프레임으로 저장"),
         shiny::hr(style = "border-top: 2px dashed #999;"),
         shiny::uiOutput("c_tables"),
         shiny::verbatimTextOutput("c_text"), shiny::plotOutput("c_plot"))),
     shiny::tabPanel("③ 데이터 분포 적합",
       shiny::sidebarLayout(
         shiny::sidebarPanel(
-          shiny::textInput("f_vname", "Vector 이름 (또는 df$변수)"),
           shiny::actionButton("f_vec", "Vector 불러오기"), shiny::hr(),
           shiny::fileInput("f_file", "엑셀 파일 불러오기", accept = c(".xlsx", ".xls")),
           shiny::selectInput("f_col", "변수 선택 (숫자형 컬럼)", character()),
@@ -140,8 +131,13 @@ run_atrisk <- function(...) {
 
   server <- function(input, output, session) {
     made <- character()
+    # 이름은 버튼을 누르면 뜨는 창에서 받는다. 실패하면 창을 닫지 않는다.
+    ask_name <- function(id, label, ok) shiny::showModal(shiny::modalDialog(
+      shiny::textInput(id, label),
+      footer = shiny::tagList(shiny::modalButton("취소"), shiny::actionButton(ok, "확인"))))
     save_as <- function(name, value) tryCatch({
       made <<- .save_object(name, value, made)
+      shiny::removeModal()
       shiny::showNotification(paste("R 전역환경에 저장했습니다:", trimws(name)), type = "message")
     }, error = function(e) shiny::showNotification(conditionMessage(e), type = "error"))
 
@@ -183,9 +179,10 @@ run_atrisk <- function(...) {
     })
     shiny::observeEvent(input$g_vec, {
       if (!input$g_go) return(shiny::showNotification("먼저 '생성'을 실행하세요.", type = "warning"))
-      g <- gen(); shiny::req(g)
-      save_as(input$g_vname, g$data)
+      shiny::req(gen())
+      ask_name("g_vname", "Vector 이름", "g_vec_ok")
     })
+    shiny::observeEvent(input$g_vec_ok, save_as(input$g_vname, gen()$data))
     output$g_text <- shiny::renderText({
       g <- gen(); shiny::req(g)
       paste(c(sprintf("[생성 분포]  %s  (R: %s)", g$label, DIST_CONFIG[[g$label]]$r_name),
@@ -226,9 +223,7 @@ run_atrisk <- function(...) {
         if ("std" %in% cfg$needs) field(paste0("c_std", i), "표준편차", 1),
         lapply(cfg$extra, function(e) field(paste0("c_x", i, "_", e), e, default_extra(e))))
     }))
-    # 두 "생성" 버튼은 같은 동작
-    c_clicks <- shiny::reactive(input$c_go + input$c_go2)
-    cres <- shiny::eventReactive({ shiny::req(c_clicks() > 0); c_clicks() }, {
+    cres <- shiny::eventReactive(input$c_go, {
       k <- input$c_k
       shiny::req(k >= 2, k <= 15)
       vars <- lapply(seq_len(k), function(i) {
@@ -244,10 +239,11 @@ run_atrisk <- function(...) {
                error = function(e) { shiny::showNotification(conditionMessage(e), type = "error"); NULL })
     })
     shiny::observeEvent(input$c_df, {
-      if (!c_clicks()) return(shiny::showNotification("먼저 '생성'을 실행하세요.", type = "warning"))
-      r <- cres(); shiny::req(r)
-      save_as(input$c_dfname, r$data)
+      if (!input$c_go) return(shiny::showNotification("먼저 '생성'을 실행하세요.", type = "warning"))
+      shiny::req(cres())
+      ask_name("c_dfname", "data.frame 이름", "c_df_ok")
     })
+    shiny::observeEvent(input$c_df_ok, save_as(input$c_dfname, cres()$data))
     output$c_text <- shiny::renderText({
       r <- cres(); shiny::req(r); nm <- colnames(r$data)
       lines <- c("[변수별 요약 통계]", unlist(lapply(seq_along(nm), function(i) { s <- r$summary[[i]]
@@ -275,8 +271,9 @@ run_atrisk <- function(...) {
       fdata(tryCatch(readxl::read_excel(input$f_file$datapath), error = function(e) {
         shiny::showNotification(paste("엑셀 파일을 읽을 수 없습니다:", conditionMessage(e)), type = "error"); NULL }))
     })
-    shiny::observeEvent(input$f_vec, {
-      tryCatch(fdata(.load_vector(input$f_vname)),
+    shiny::observeEvent(input$f_vec, ask_name("f_vname", "Vector 이름 (또는 df$변수)", "f_vec_ok"))
+    shiny::observeEvent(input$f_vec_ok, {
+      tryCatch({ fdata(.load_vector(input$f_vname)); shiny::removeModal() },
                error = function(e) shiny::showNotification(conditionMessage(e), type = "error"))
     })
     shiny::observeEvent(fdata(), {
