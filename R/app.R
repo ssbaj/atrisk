@@ -112,13 +112,20 @@ run_atrisk <- function(...) {
     shiny::tabPanel("② 다변수 상관관계 생성기",
       shiny::fluidPage(
         shiny::fluidRow(
-          shiny::column(2, shiny::numericInput("c_k", "변수 개수(2~10)", 3, 2, 10)),
+          shiny::column(2, shiny::numericInput("c_k", "변수 개수(2~15)", 3, 2, 15)),
           shiny::column(2, shiny::numericInput("c_n", "자료수(n)", 1000, 10)),
-          shiny::column(2, shiny::numericInput("c_seed", "랜덤시드(선택)", NA)),
-          shiny::column(2, shiny::textInput("c_dfname", "data.frame 이름")),
-          shiny::column(4, shiny::br(), shiny::actionButton("c_df", "data.frame 생성"),
-                        shiny::actionButton("c_go", "생성"),
-                        shiny::downloadButton("c_dl", "엑셀로 저장"))),
+          shiny::column(2, shiny::numericInput("c_seed", "랜덤시드(선택)", NA))),
+        shiny::div(style = "display: flex; flex-wrap: wrap; align-items: center; gap: 12px;",
+          shiny::strong("옵션1:"),
+          # 라벨 없는 입력란: placeholder와 aria-label로 용도를 알린다.
+          shiny::tags$input(id = "c_dfname", type = "text", class = "form-control", style = "width: 180px;",
+                            placeholder = "data.frame 이름", `aria-label` = "data.frame 이름"),
+          shiny::actionButton("c_df", "data.frame으로 저장"),
+          shiny::actionButton("c_go", "생성"),
+          shiny::strong("옵션2:", style = "margin-left: 40px;"),
+          shiny::downloadButton("c_dl", "엑셀로 저장"),
+          shiny::actionButton("c_go2", "생성")),
+        shiny::hr(style = "border-top: 2px dashed #999;"),
         shiny::uiOutput("c_tables"),
         shiny::verbatimTextOutput("c_text"), shiny::plotOutput("c_plot"))),
     shiny::tabPanel("③ 데이터 분포 적합",
@@ -195,7 +202,7 @@ run_atrisk <- function(...) {
 
     # ---- ② 다변수 상관관계 ----
     output$c_tables <- shiny::renderUI({
-      k <- input$c_k; shiny::req(k >= 2, k <= 10)
+      k <- input$c_k; shiny::req(k >= 2, k <= 15)
       rows <- lapply(seq_len(k), function(i) shiny::fluidRow(
         shiny::column(2, shiny::textInput(paste0("c_name", i), "이름", paste0("Var", i))),
         shiny::column(3, shiny::selectInput(paste0("c_dist", i), "분포", dist_names)),
@@ -209,7 +216,7 @@ run_atrisk <- function(...) {
                      shiny::div(style = "overflow-x: auto;", cors))
     })
     # 분포별 입력란은 ① 분포 생성기와 같은 구성(DIST_CONFIG의 needs/extra)
-    lapply(1:10, function(i) output[[paste0("c_params", i)]] <- shiny::renderUI({
+    lapply(1:15, function(i) output[[paste0("c_params", i)]] <- shiny::renderUI({
       shiny::req(input[[paste0("c_dist", i)]])
       cfg <- DIST_CONFIG[[input[[paste0("c_dist", i)]]]]
       field <- function(id, label, value) shiny::div(style = "flex: 1; max-width: 140px;",
@@ -219,8 +226,11 @@ run_atrisk <- function(...) {
         if ("std" %in% cfg$needs) field(paste0("c_std", i), "표준편차", 1),
         lapply(cfg$extra, function(e) field(paste0("c_x", i, "_", e), e, default_extra(e))))
     }))
-    cres <- shiny::eventReactive(input$c_go, {
+    # 두 "생성" 버튼은 같은 동작
+    c_clicks <- shiny::reactive(input$c_go + input$c_go2)
+    cres <- shiny::eventReactive({ shiny::req(c_clicks() > 0); c_clicks() }, {
       k <- input$c_k
+      shiny::req(k >= 2, k <= 15)
       vars <- lapply(seq_len(k), function(i) {
         dist <- input[[paste0("c_dist", i)]]
         extra <- DIST_CONFIG[[dist]]$extra
@@ -234,7 +244,7 @@ run_atrisk <- function(...) {
                error = function(e) { shiny::showNotification(conditionMessage(e), type = "error"); NULL })
     })
     shiny::observeEvent(input$c_df, {
-      if (!input$c_go) return(shiny::showNotification("먼저 '생성'을 실행하세요.", type = "warning"))
+      if (!c_clicks()) return(shiny::showNotification("먼저 '생성'을 실행하세요.", type = "warning"))
       r <- cres(); shiny::req(r)
       save_as(input$c_dfname, r$data)
     })
